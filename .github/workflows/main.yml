@@ -1,0 +1,49 @@
+name: Build TearsSMPMythicItem JAR
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Extract ZIP (if present) & Build JAR
+        run: |
+          if ls *.zip 1> /dev/null 2>&1; then
+            ZIP_FILE=$(ls -v *.zip | tail -n 1)
+            echo "Building from zip: $ZIP_FILE"
+            rm -rf build_src
+            mkdir -p build_src
+            unzip -o "$ZIP_FILE" -d build_src
+            POM_PATH=$(find build_src -name "pom.xml" | head -n 1)
+          else
+            POM_PATH=$(find . -maxdepth 3 -name "pom.xml" | head -n 1)
+          fi
+
+          if [ -z "$POM_PATH" ]; then
+            echo "ERROR: pom.xml not found."
+            exit 1
+          fi
+
+          POM_DIR=$(dirname "$POM_PATH")
+          cd "$POM_DIR"
+          mvn clean package -B
+
+          mkdir -p "$GITHUB_WORKSPACE/out_jar"
+          cp target/TearsSMPMythicItem-*.jar "$GITHUB_WORKSPACE/out_jar/"
+
+      - name: Upload Compiled JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: TearsSMPMythicItem-v2.1.1-JAR
+          path: out_jar/*.jar
